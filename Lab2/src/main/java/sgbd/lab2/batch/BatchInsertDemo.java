@@ -23,7 +23,7 @@ public class BatchInsertDemo {
         return System.currentTimeMillis() - start;
     }
 
-    public static long runBatchCommit(int count, int batchSize) throws SQLException {
+    public static long runBatchCommit(int count, int commitEvery) throws SQLException {
         long start = System.currentTimeMillis();
         try (Connection conn = DatabaseManager.getConnection()) {
             conn.setAutoCommit(false);
@@ -34,7 +34,7 @@ public class BatchInsertDemo {
                     stmt.setInt(2, 10);
                     stmt.setInt(3, 1000 + i);
                     stmt.executeUpdate();
-                    if ((i + 1) % batchSize == 0) {
+                    if ((i + 1) % commitEvery == 0) {
                         conn.commit();
                     }
                 }
@@ -73,7 +73,7 @@ public class BatchInsertDemo {
     }
 
     public static void runAll(int count, int batchSize, int runs, javafx.scene.control.TableView<BatchResult> table, sgbd.lab2.ui.ChartManager chartManager) {
-        Platform.runLater(table.getItems()::clear);
+        Platform.runLater(() -> table.getItems().clear());
         if (chartManager != null) Platform.runLater(chartManager::clear);
         long sumAuto = 0, sumBatch = 0, sumSingle = 0;
         for (int i = 1; i <= runs; i++) {
@@ -84,14 +84,14 @@ public class BatchInsertDemo {
                 DatabaseManager.resetData();
                 long t2 = runBatchCommit(count, 100);
                 DatabaseManager.resetData();
-                long t3 = runSingleTransactionBatch(count, 50);
+                long t3 = runSingleTransactionBatch(count, batchSize);
                 BatchResult result = new BatchResult(runNum, t1, t2, t3);
                 sumAuto += t1;
                 sumBatch += t2;
                 sumSingle += t3;
                 Platform.runLater(() -> table.getItems().add(result));
             } catch (Exception e) {
-                LogManager.log("Batch run " + runNum + " error: " + e.getMessage());
+                LogManager.log("[Batch] Run " + runNum + " error: " + e.getMessage());
             }
         }
         if (chartManager != null) {
@@ -107,15 +107,28 @@ public class BatchInsertDemo {
         private final long autoCommitMs;
         private final long batchCommitMs;
         private final long singleTxBatchMs;
+
         public BatchResult(int run, long autoCommitMs, long batchCommitMs, long singleTxBatchMs) {
             this.run = run;
             this.autoCommitMs = autoCommitMs;
             this.batchCommitMs = batchCommitMs;
             this.singleTxBatchMs = singleTxBatchMs;
         }
-        public int getRun() { return run; }
-        public long getAutoCommitMs() { return autoCommitMs; }
-        public long getBatchCommitMs() { return batchCommitMs; }
-        public long getSingleTxBatchMs() { return singleTxBatchMs; }
+
+        public int getRun() {
+            return run;
+        }
+
+        public long getAutoCommitMs() {
+            return autoCommitMs;
+        }
+
+        public long getBatchCommitMs() {
+            return batchCommitMs;
+        }
+
+        public long getSingleTxBatchMs() {
+            return singleTxBatchMs;
+        }
     }
 }

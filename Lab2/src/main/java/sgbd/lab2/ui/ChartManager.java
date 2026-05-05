@@ -14,11 +14,16 @@ public class ChartManager {
         NumberAxis yAxis = new NumberAxis();
         xAxis.setLabel("Strategy");
         yAxis.setLabel("Average Time (ms)");
+        yAxis.setAutoRanging(true);
+        yAxis.setLowerBound(0);
+        yAxis.setTickLabelGap(10);
         barChart = new BarChart<>(xAxis, yAxis);
-        barChart.setTitle("Batch Insert Performance (Average of 3 Runs)");
+        barChart.setTitle("Batch Insert Performance - Average of 3 Runs");
         barChart.setAnimated(false);
+        barChart.setLegendVisible(false);
+        barChart.setCategoryGap(30);
+        barChart.setBarGap(12);
         avgSeries = new XYChart.Series<>();
-        avgSeries.setName("Average Time");
         barChart.getData().add(avgSeries);
     }
 
@@ -27,10 +32,11 @@ public class ChartManager {
     }
 
     public void setAverages(long avgAuto, long avgBatch, long avgSingle) {
-        avgSeries.getData().clear();
-        avgSeries.getData().add(new XYChart.Data<>("Auto-commit", avgAuto));
-        avgSeries.getData().add(new XYChart.Data<>("Batch commit", avgBatch));
-        avgSeries.getData().add(new XYChart.Data<>("Single Tx Batch", avgSingle));
+        avgSeries.getData().setAll(
+                new XYChart.Data<>("Auto-commit", avgAuto),
+                new XYChart.Data<>("Batch commit", avgBatch),
+                new XYChart.Data<>("Single tx batch", avgSingle)
+        );
     }
 
     public BarChart<String, Number> getChart() {

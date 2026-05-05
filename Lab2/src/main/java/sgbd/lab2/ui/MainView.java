@@ -2,18 +2,16 @@ package sgbd.lab2.ui;
 
 import javafx.application.Application;
 import javafx.application.Platform;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
 import javafx.scene.Scene;
 import javafx.scene.control.*;
+import javafx.scene.control.cell.PropertyValueFactory;
 import javafx.scene.layout.*;
 import javafx.stage.Stage;
 import sgbd.lab2.batch.BatchInsertDemo;
 import sgbd.lab2.batch.BatchInsertDemo.BatchResult;
 import sgbd.lab2.db.DatabaseManager;
-import sgbd.lab2.ui.ChartManager;
-import javafx.collections.FXCollections;
-import javafx.collections.ObservableList;
-import javafx.scene.control.TableColumn;
-import javafx.scene.control.cell.PropertyValueFactory;
 
 public class MainView extends Application {
     @Override
@@ -45,7 +43,7 @@ public class MainView extends Application {
         resultsTableTyped.setPrefHeight(100);
         resultsTableTyped.setMinHeight(100);
         resultsTableTyped.setMaxHeight(200);
-        resultsTableTyped.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY);
+        resultsTableTyped.setColumnResizePolicy(TableView.UNCONSTRAINED_RESIZE_POLICY);
         TableColumn<BatchResult, Integer> colRun = new TableColumn<>("Run");
         colRun.setCellValueFactory(new PropertyValueFactory<>("run"));
         TableColumn<BatchResult, Long> colAuto = new TableColumn<>("Auto-commit (ms)");
@@ -54,7 +52,7 @@ public class MainView extends Application {
         colBatch.setCellValueFactory(new PropertyValueFactory<>("batchCommitMs"));
         TableColumn<BatchResult, Long> colSingle = new TableColumn<>("Single Tx Batch (ms)");
         colSingle.setCellValueFactory(new PropertyValueFactory<>("singleTxBatchMs"));
-        resultsTableTyped.getColumns().setAll(colRun, colAuto, colBatch, colSingle);
+        resultsTableTyped.getColumns().addAll(colRun, colAuto, colBatch, colSingle);
         ObservableList<BatchResult> data = FXCollections.observableArrayList();
         resultsTableTyped.setItems(data);
         final ChartManager chartManager = new ChartManager();

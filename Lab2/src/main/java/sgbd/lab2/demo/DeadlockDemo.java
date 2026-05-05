@@ -9,54 +9,80 @@ public class DeadlockDemo {
     public static void run() {
         LogManager.clear();
         LogManager.log("--- Deadlock Demo ---");
-        Thread tA = new Thread(() -> {
-            try (Connection connA = DatabaseManager.getConnection()) {
-                connA.setAutoCommit(false);
-                LogManager.log("[A] BEGIN TRANSACTION");
-                PreparedStatement ps1 = connA.prepareStatement("UPDATE employees SET salary = 6000 WHERE id = 1");
-                ps1.executeUpdate();
-                LogManager.log("[A] Updated salary for id=1, waiting 2s");
-                Thread.sleep(2000);
-                PreparedStatement ps2 = connA.prepareStatement("UPDATE employees SET salary = 7000 WHERE id = 2");
-                ps2.executeUpdate();
-                connA.commit();
-                LogManager.log("[A] Updated salary for id=2 and committed");
-            } catch (SQLException e) {
-                if (e.getMessage().toLowerCase().contains("deadlock")) {
-                    LogManager.log("[A] Deadlock detected: " + e.getMessage());
-                } else {
-                    LogManager.log("[A] SQL Error: " + e.getMessage());
-                }
-            } catch (Exception e) {
-                LogManager.log("[A] Error: " + e.getMessage());
-            }
-        });
-        Thread tB = new Thread(() -> {
-            try {
-                Thread.sleep(500); // Ensure A locks id=1 first
-                try (Connection connB = DatabaseManager.getConnection()) {
-                    connB.setAutoCommit(false);
-                    LogManager.log("[B] BEGIN TRANSACTION");
-                    PreparedStatement ps1 = connB.prepareStatement("UPDATE employees SET salary = 6000 WHERE id = 2");
-                    ps1.executeUpdate();
-                    LogManager.log("[B] Updated salary for id=2, waiting 2s");
-                    Thread.sleep(2000);
-                    PreparedStatement ps2 = connB.prepareStatement("UPDATE employees SET salary = 7000 WHERE id = 1");
-                    ps2.executeUpdate();
-                    connB.commit();
-                    LogManager.log("[B] Updated salary for id=1 and committed");
-                }
-            } catch (SQLException e) {
-                if (e.getMessage().toLowerCase().contains("deadlock")) {
-                    LogManager.log("[B] Deadlock detected: " + e.getMessage());
-                } else {
-                    LogManager.log("[B] SQL Error: " + e.getMessage());
-                }
-            } catch (Exception e) {
-                LogManager.log("[B] Error: " + e.getMessage());
-            }
-        });
+        runDeadlockPhase();
+        runCorrectOrderPhase();
+        LogManager.log(sgbd.lab2.db.DatabaseManager.getEmployeesTableString());
+    }
+
+    private static void runDeadlockPhase() {
+        LogManager.log("[Phase 1] Deadlock scenario (opposite lock order)");
+        Thread tA = new Thread(() -> runWorker("A", 1, 2, 2000));
+        Thread tB = new Thread(() -> runWorker("B", 2, 1, 2000));
         tA.start();
         tB.start();
+        joinQuietly(tA, tB);
+    }
+
+    private static void runCorrectOrderPhase() {
+        LogManager.log("[Phase 2] Correct lock order (no deadlock)");
+        Thread tA = new Thread(() -> runWorker("A", 1, 2, 2000));
+        Thread tB = new Thread(() -> runWorker("B", 1, 2, 2000));
+        tA.start();
+        tB.start();
+        joinQuietly(tA, tB);
+    }
+
+    private static void runWorker(String label, int firstId, int secondId, long waitMs) {
+        try (Connection conn = DatabaseManager.getConnection()) {
+            conn.setAutoCommit(false);
+            conn.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+            LogManager.log("[" + label + "] BEGIN TRANSACTION");
+
+            updateSalary(conn, label, firstId, label.equals("A") ? 6000 : 6500);
+            LogManager.log("[" + label + "] Updated salary for id=" + firstId + ", waiting 2s");
+            Thread.sleep(waitMs);
+
+            try {
+                updateSalary(conn, label, secondId, label.equals("A") ? 7000 : 7500);
+                conn.commit();
+                LogManager.log("[" + label + "] Updated salary for id=" + secondId + " and committed");
+            } catch (SQLException e) {
+                handleSqlException(conn, label, e);
+            }
+        } catch (Exception e) {
+            LogManager.log("[" + label + "] Error: " + e.getMessage());
+        }
+    }
+
+    private static void updateSalary(Connection conn, String label, int id, int salary) throws SQLException {
+        try (PreparedStatement ps = conn.prepareStatement("UPDATE employees SET salary = ? WHERE id = ?")) {
+            ps.setInt(1, salary);
+            ps.setInt(2, id);
+            ps.executeUpdate();
+        }
+    }
+
+    private static void handleSqlException(Connection conn, String label, SQLException e) {
+        try {
+            conn.rollback();
+        } catch (SQLException rollbackEx) {
+            LogManager.log("[" + label + "] Rollback error: " + rollbackEx.getMessage());
+        }
+        String message = e.getMessage() == null ? "" : e.getMessage().toLowerCase();
+        if (message.contains("deadlock")) {
+            LogManager.log("[" + label + "] Deadlock detected: " + e.getMessage());
+        } else {
+            LogManager.log("[" + label + "] SQL Error: " + e.getMessage());
+        }
+    }
+
+    private static void joinQuietly(Thread... threads) {
+        for (Thread thread : threads) {
+            try {
+                thread.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
     }
 }

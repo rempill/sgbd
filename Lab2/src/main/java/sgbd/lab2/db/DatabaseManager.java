@@ -22,4 +22,23 @@ public class DatabaseManager {
             stmt.executeUpdate("INSERT INTO employees (name, department_id, salary) VALUES ('Alice', 5, 5000), ('Bob', 5, 6000), ('Carol', 6, 7000)");
         }
     }
+
+    public static String getEmployeesTableString() {
+        StringBuilder sb = new StringBuilder();
+        sb.append("\n--- Employees Table ---\n");
+        sb.append(String.format("%-3s | %-10s | %-13s | %-6s\n", "ID", "Name", "Department ID", "Salary"));
+        sb.append("------------------------------------------\n");
+        try (Connection conn = getConnection();
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT id, name, department_id, salary FROM employees ORDER BY id")) {
+            while (rs.next()) {
+                sb.append(String.format("%-3d | %-10s | %-13d | %-6d\n",
+                        rs.getInt("id"), rs.getString("name"), rs.getInt("department_id"), rs.getInt("salary")));
+            }
+        } catch (SQLException e) {
+            sb.append("[Error reading table: ").append(e.getMessage()).append("]\n");
+        }
+        sb.append("------------------------\n");
+        return sb.toString();
+    }
 }
